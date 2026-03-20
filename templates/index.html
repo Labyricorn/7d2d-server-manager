@@ -1,0 +1,1721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>7 Days to Die - Server Manager</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0d0f14;
+    --surface: #161b24;
+    --surface2: #1e2533;
+    --border: #2a3344;
+    --accent: #e8622a;
+    --accent2: #c04e1e;
+    --green: #3dba6f;
+    --red: #e84444;
+    --yellow: #e8b22a;
+    --text: #d4d8e0;
+    --muted: #6b7590;
+    --radius: 6px;
+  }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; font-size: 14px; min-height: 100vh; }
+  header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; align-items: center; gap: 16px; height: 56px; }
+  header h1 { font-size: 18px; font-weight: 700; color: var(--accent); letter-spacing: 0.5px; }
+  header .server-badge { font-size: 12px; color: var(--muted); background: var(--surface2); border: 1px solid var(--border); border-radius: 20px; padding: 2px 10px; }
+  nav { background: var(--surface); border-bottom: 1px solid var(--border); display: flex; padding: 0 24px; }
+  nav button { background: none; border: none; color: var(--muted); font-size: 13px; font-weight: 500; padding: 14px 18px; cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.15s; }
+  nav button:hover { color: var(--text); }
+  nav button.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .main { padding: 24px; max-width: 1100px; margin: 0 auto; }
+  .tab { display: none; }
+  .tab.active { display: block; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
+  .card h2 { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 16px; }
+  .status-row { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+  .status-indicator { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+  .dot.running { background: var(--green); box-shadow: 0 0 8px var(--green); animation: pulse 2s infinite; }
+  .dot.stopped { background: var(--red); }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+  .btn { display: inline-flex; align-items: center; gap: 6px; border: none; border-radius: var(--radius); padding: 8px 16px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.15s; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: var(--accent2); }
+  .btn-success { background: var(--green); color: #fff; }
+  .btn-success:hover:not(:disabled) { background: #32a05e; }
+  .btn-danger { background: var(--red); color: #fff; }
+  .btn-danger:hover:not(:disabled) { background: #c43636; }
+  .btn-ghost { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-ghost:hover:not(:disabled) { background: var(--border); }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+  .toggle-wrap { display: flex; align-items: center; gap: 10px; }
+  .toggle { position: relative; width: 40px; height: 22px; }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle-slider { position: absolute; inset: 0; background: var(--border); border-radius: 22px; cursor: pointer; transition: 0.2s; }
+  .toggle-slider::before { content:''; position:absolute; width:16px; height:16px; left:3px; top:3px; background:#fff; border-radius:50%; transition:0.2s; }
+  .toggle input:checked + .toggle-slider { background: var(--green); }
+  .toggle input:checked + .toggle-slider::before { transform: translateX(18px); }
+  .info-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+  .info-item { background: var(--surface2); border-radius: var(--radius); padding: 12px; }
+  .info-item .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 4px; }
+  .info-item .value { font-size: 14px; font-weight: 600; }
+  .settings-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 12px; color: var(--muted); font-weight: 500; }
+  .field input, .field select { background: var(--surface2); border: 1px solid var(--border); color: var(--text); border-radius: var(--radius); padding: 7px 10px; font-size: 13px; width: 100%; }
+  .field input:focus, .field select:focus { outline: none; border-color: var(--accent); }
+  .field .bool-wrap { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+  .section-label { font-size: 11px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 1px; padding: 12px 0 4px; border-bottom: 1px solid var(--border); margin-bottom: 12px; grid-column: 1 / -1; }
+  table { width: 100%; border-collapse: collapse; }
+  table th { text-align: left; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+  table td { padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 13px; }
+  table tr:last-child td { border-bottom: none; }
+  table tr:hover td { background: var(--surface2); }
+  .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 20px; font-weight: 600; }
+  .badge-green { background: rgba(61,186,111,0.15); color: var(--green); }
+  .badge-orange { background: rgba(232,98,42,0.15); color: var(--accent); }
+  .badge-blue { background: rgba(66,135,245,0.15); color: #6699ff; }
+  .badge-active { background: rgba(61,186,111,0.2); color: var(--green); border: 1px solid rgba(61,186,111,0.3); }
+  .actions-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .toast { position: fixed; bottom: 24px; right: 24px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 18px; font-size: 13px; z-index: 999; transform: translateY(80px); opacity: 0; transition: all 0.25s; max-width: 340px; }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast.ok { border-left: 3px solid var(--green); }
+  .toast.err { border-left: 3px solid var(--red); }
+  #log-box { background: #0a0c10; border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; font-family: 'Consolas', 'Courier New', monospace; font-size: 12px; line-height: 1.6; height: 420px; overflow-y: auto; white-space: pre-wrap; word-break: break-all; color: #a0b0c0; }
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 100; align-items: center; justify-content: center; }
+  .modal-overlay.show { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; min-width: 360px; max-width: 480px; width: 90%; }
+  .modal h3 { font-size: 16px; margin-bottom: 8px; }
+  .modal p { color: var(--muted); font-size: 13px; margin-bottom: 20px; line-height: 1.5; }
+  .modal .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.6s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .uptime-text { font-size: 12px; color: var(--muted); }
+  .warning-box { background: rgba(232,178,42,0.1); border: 1px solid rgba(232,178,42,0.3); border-left: 3px solid var(--yellow); border-radius: var(--radius); padding: 12px 16px; font-size: 13px; color: var(--yellow); margin-bottom: 16px; }
+  .error-box { background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.25); border-left: 3px solid var(--red); border-radius: var(--radius); padding: 12px 16px; font-size: 13px; color: var(--red); margin-bottom: 16px; }
+  .badge-online { background: rgba(61,186,111,0.2); color: var(--green); border: 1px solid rgba(61,186,111,0.3); }
+  .ping-good { color: var(--green); } .ping-ok { color: var(--yellow); } .ping-bad { color: var(--red); }
+  .player-card { background: rgba(61,186,111,0.08); border: 1px solid rgba(61,186,111,0.25); border-radius: var(--radius); padding: 10px 14px; min-width: 180px; }
+  .log-inf { color: #a0b0c0; }
+  .log-wrn { color: var(--yellow); }
+  .log-err { color: var(--red); }
+  .log-exc { color: var(--red); font-weight: 600; }
+  .mod-card { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 8px; }
+  .mod-card-name { font-weight: 700; font-size: 14px; margin-bottom: 1px; }
+  .mod-card-folder { font-size: 11px; color: var(--muted); margin-bottom: 5px; font-family: monospace; }
+  .mod-card-meta { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .badge-core { background: rgba(232,178,42,0.15); color: var(--yellow); }
+  .mods-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 680px) { .mods-columns { grid-template-columns: 1fr; } }
+  .mods-col-header { font-size: 11px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 1px; padding-bottom: 10px; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>☠ 7D2D Server Manager</h1>
+  <span class="server-badge" id="server-name">Loading...</span>
+  <div style="margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600">
+    <div class="dot stopped" id="header-status-dot"></div>
+    <span id="header-status-text" style="color:var(--muted)">Checking...</span>
+  </div>
+</header>
+
+<nav>
+  <button class="active" onclick="showTab('dashboard')">Dashboard</button>
+  <button onclick="showTab('settings')" id="nav-settings">Server Settings</button>
+  <button onclick="showTab('saves')">Saves & Backups</button>
+  <button onclick="showTab('worldgen')">World Gen</button>
+  <button onclick="showTab('players')">Players</button>
+  <button onclick="showTab('mods')">Mods</button>
+  <button onclick="showTab('logs')">Logs</button>
+  <button onclick="showTab('troubleshoot')">Troubleshoot</button>
+  <button onclick="showTab('updates')">Updates</button>
+</nav>
+
+<div class="main">
+
+  <!-- DASHBOARD TAB -->
+  <div class="tab active" id="tab-dashboard">
+    <div class="card">
+      <h2>Server Status</h2>
+      <div class="status-row">
+        <div class="status-indicator">
+          <div class="dot stopped" id="status-dot"></div>
+          <span id="status-text">Checking...</span>
+        </div>
+        <div class="actions-row">
+          <button class="btn btn-success" id="btn-start" onclick="serverAction('start')">▶ Start</button>
+          <button class="btn btn-danger" id="btn-stop" onclick="serverAction('stop')">▮▮ Stop</button>
+          <button class="btn btn-ghost" id="btn-restart" onclick="serverAction('restart')">↻ Restart</button>
+        </div>
+        <div class="toggle-wrap" style="margin-left:auto">
+          <span style="font-size:12px;color:var(--muted)">Auto-start at boot</span>
+          <label class="toggle">
+            <input type="checkbox" id="autostart-toggle" onchange="setAutostart(this.checked)">
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Server Info</h2>
+      <div class="info-grid" id="info-grid">
+        <div class="info-item"><div class="label">PID</div><div class="value" id="info-pid">—</div></div>
+        <div class="info-item"><div class="label">Active Since</div><div class="value uptime-text" id="info-uptime">—</div></div>
+        <div class="info-item"><div class="label">Active World</div><div class="value" id="info-world">—</div></div>
+        <div class="info-item"><div class="label">Active Save</div><div class="value" id="info-save">—</div></div>
+        <div class="info-item"><div class="label">Max Players</div><div class="value" id="info-players">—</div></div>
+        <div class="info-item"><div class="label">Game Port</div><div class="value" style="display:flex;align-items:center;gap:6px"><span id="info-port">—</span><button onclick="copyPort()" title="Copy connection string" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:12px;padding:0;line-height:1">⎘</button></div></div>
+        <div class="info-item"><div class="label">Game Version</div><div class="value" id="info-version">—</div></div>
+        <div class="info-item"><div class="label">Players Online</div><div class="value" id="info-online">—</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS TAB -->
+  <div class="tab" id="tab-settings">
+    <div class="card">
+      <h2>Server Configuration</h2>
+      <div style="margin-bottom:16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <button class="btn btn-primary" id="save-settings-btn" onclick="saveConfig()">✓ Save Settings</button>
+        <span style="font-size:12px;color:var(--muted)">Changes take effect on next server restart.</span>
+        <input type="text" id="settings-search" placeholder="Search settings..."
+          style="margin-left:auto;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:var(--radius);padding:6px 10px;font-size:13px;width:220px"
+          oninput="filterSettings(this.value)">
+      </div>
+      <div class="settings-grid" id="settings-grid">
+        <div style="grid-column:1/-1;color:var(--muted);font-size:13px">Loading settings...</div>
+      </div>
+      <div id="settings-issues" style="display:none;margin-top:16px"></div>
+      <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);display:flex;gap:8px;align-items:center">
+        <button class="btn btn-primary" onclick="saveConfig()">✓ Save Settings</button>
+        <span style="font-size:12px;color:var(--muted)">Changes take effect on next server restart.</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- SAVES & MAPS TAB -->
+  <div class="tab" id="tab-saves">
+    <div class="card">
+      <h2>Saved Games</h2>
+      <table id="saves-table">
+        <thead><tr><th>World</th><th>Save Name</th><th>Size</th><th>Actions</th></tr></thead>
+        <tbody id="saves-tbody"><tr><td colspan="4" style="color:var(--muted);text-align:center;padding:20px">Loading...</td></tr></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Backups</h2>
+      <div style="margin-bottom:12px;display:flex;gap:8px;align-items:center">
+        <button class="btn btn-ghost btn-sm" onclick="document.getElementById('import-file').click()">⬆ Import Backup</button>
+        <input type="file" id="import-file" accept=".tar.xz" style="display:none" onchange="importBackup(this)">
+        <span style="font-size:12px;color:var(--muted)">Accepts .tar.xz backup files</span>
+      </div>
+      <table id="backups-table">
+        <thead><tr><th>World</th><th>Save</th><th>Timestamp</th><th>Size</th><th>Actions</th></tr></thead>
+        <tbody id="backups-tbody"><tr><td colspan="5" style="color:var(--muted);text-align:center;padding:20px">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- WORLD GEN TAB -->
+  <div class="tab" id="tab-worldgen">
+    <div class="card">
+      <h2>New Random World Setup</h2>
+      <div class="warning-box">
+        World generation runs on first server boot and can take 5–20+ minutes depending on world size. The server will be unresponsive during generation — do not stop it prematurely. The world name is also used as the generation seed, so the same name always produces the same map.
+      </div>
+      <div id="worldgen-result" style="display:none" class="warning-box"></div>
+      <div class="settings-grid" style="max-width:680px">
+        <div class="field">
+          <label for="wg-world-name">World Name <span style="color:var(--muted);font-weight:400">(also used as seed — determines the folder name in GeneratedWorlds)</span></label>
+          <input type="text" id="wg-world-name" placeholder="e.g. MyWorld8k">
+        </div>
+        <div class="field">
+          <label for="wg-size">World Size</label>
+          <select id="wg-size">
+            <option value="6144">6144 — Small (~6km)</option>
+            <option value="8192" selected>8192 — Medium (~8km)</option>
+            <option value="10240">10240 — Large (~10km)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="wg-save-name">Save Name <span style="color:var(--muted);font-weight:400">(GameName / save folder)</span></label>
+          <input type="text" id="wg-save-name" placeholder="e.g. MyGame1">
+        </div>
+      </div>
+      <div style="margin-top:16px;display:flex;gap:10px;align-items:center">
+        <button class="btn btn-primary" onclick="applyWorldGen()">Apply World Gen Config</button>
+        <span style="font-size:12px;color:var(--muted)">Changes take effect on next server restart.</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Generated Worlds</h2>
+      <p style="font-size:12px;color:var(--muted);margin-bottom:12px">Worlds stored in GeneratedWorlds/. Deleting a world frees disk space but any saves that use it will no longer load correctly.</p>
+      <button class="btn btn-ghost btn-sm" onclick="loadWorldGen()" style="margin-bottom:12px">↻ Refresh</button>
+      <table id="genworlds-table">
+        <thead><tr><th>World Name</th><th>Seed</th><th>Map Size</th><th>Disk Usage</th><th>Actions</th></tr></thead>
+        <tbody id="genworlds-tbody"><tr><td colspan="5" style="color:var(--muted);text-align:center;padding:20px">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- PLAYERS TAB -->
+  <div class="tab" id="tab-players">
+    <div class="card">
+      <h2>Online Players</h2>
+      <div style="display:flex;gap:8px;margin-bottom:12px;align-items:center;flex-wrap:wrap">
+        <button class="btn btn-ghost btn-sm" onclick="loadPlayers()">↻ Refresh</button>
+        <button class="btn btn-ghost btn-sm" onclick="document.getElementById('import-player-file').click()">⬆ Import Player</button>
+        <input type="file" id="import-player-file" accept=".tar.gz" style="display:none" onchange="playerImportFileSelected(this)">
+        <span id="telnet-status" style="font-size:12px;color:var(--muted)">Checking...</span>
+      </div>
+      <div id="online-players-section">
+        <div style="color:var(--muted);font-size:13px">No players currently online.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Player History</h2>
+      <div style="margin-bottom:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <input type="text" id="player-search" placeholder="Search by name..."
+          style="background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:var(--radius);padding:6px 10px;font-size:13px;width:220px"
+          oninput="filterPlayers()">
+        <span id="player-count" style="font-size:12px;color:var(--muted)"></span>
+      </div>
+      <table id="players-table">
+        <thead><tr><th>Player</th><th>Platform</th><th>Last World / Save</th><th>Last Login</th><th>Last Position</th><th>Actions</th></tr></thead>
+        <tbody id="players-tbody"><tr><td colspan="5" style="color:var(--muted);text-align:center;padding:20px">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- MODS TAB -->
+  <div class="tab" id="tab-mods">
+    <div class="card">
+      <h2>Mod Manager</h2>
+      <div style="margin-bottom:16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <button class="btn btn-primary" id="upload-mod-btn" onclick="document.getElementById('mod-upload-input').click()">+ Upload Mod (.zip)</button>
+        <input type="file" id="mod-upload-input" accept=".zip" style="display:none" onchange="uploadMod(this)">
+        <span style="font-size:12px;color:var(--muted)">Upload a .zip containing the mod folder</span>
+        <button class="btn btn-ghost btn-sm" onclick="loadMods()" style="margin-left:auto">↻ Refresh</button>
+      </div>
+      <div id="mods-restart-banner" style="display:none" class="warning-box">
+        Server is running — restart to apply mod changes.
+        <button class="btn btn-ghost btn-sm" onclick="restartForMods()" style="margin-left:12px">Restart Server</button>
+      </div>
+      <div class="mods-columns">
+        <div>
+          <div class="mods-col-header">Mod Store</div>
+          <div id="store-list"><div style="color:var(--muted);font-size:13px">Loading...</div></div>
+        </div>
+        <div>
+          <div class="mods-col-header">Installed Mods</div>
+          <div id="installed-list"><div style="color:var(--muted);font-size:13px">Loading...</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOGS TAB -->
+  <div class="tab" id="tab-logs">
+    <div class="card">
+      <h2>Server Logs</h2>
+      <div style="display:flex;gap:8px;margin-bottom:12px;align-items:center">
+        <button class="btn btn-ghost btn-sm" onclick="loadLogs()">↻ Refresh</button>
+        <div class="toggle-wrap">
+          <label class="toggle">
+            <input type="checkbox" id="auto-refresh" onchange="toggleAutoRefresh(this.checked)">
+            <span class="toggle-slider"></span>
+          </label>
+          <span style="font-size:12px;color:var(--muted)">Auto-refresh</span>
+        </div>
+        <select id="log-lines" style="background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:4px 8px;font-size:12px" onchange="loadLogs()">
+          <option value="50">50 lines</option>
+          <option value="100" selected>100 lines</option>
+          <option value="250">250 lines</option>
+          <option value="500">500 lines</option>
+        </select>
+      </div>
+      <div id="log-box">Loading logs...</div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <div style="display:flex;gap:8px;margin-bottom:12px;align-items:center;flex-wrap:wrap">
+        <h2 style="margin:0">Manager Activity Log</h2>
+        <button class="btn btn-ghost btn-sm" onclick="loadAppLog()" style="margin-left:auto">↻ Refresh</button>
+        <button class="btn btn-ghost btn-sm" onclick="clearAppLog()">Clear</button>
+        <select id="app-log-lines" style="background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:4px 8px;font-size:12px" onchange="loadAppLog()">
+          <option value="50">50 entries</option>
+          <option value="100" selected>100 entries</option>
+          <option value="250">250 entries</option>
+        </select>
+      </div>
+      <div id="app-log-box" class="log-box">Loading...</div>
+    </div>
+  </div>
+
+  <!-- UPDATES TAB -->
+  <div class="tab" id="tab-updates">
+    <div class="card">
+      <h2>Installed Version</h2>
+      <div class="info-grid">
+        <div class="info-item"><div class="label">Game Version</div><div class="value" id="upd-version">—</div></div>
+        <div class="info-item"><div class="label">Build ID</div><div class="value" style="font-family:monospace;font-size:13px" id="upd-buildid">—</div></div>
+        <div class="info-item"><div class="label">Branch</div><div class="value" id="upd-branch">—</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Available Versions</h2>
+      <p style="font-size:12px;color:var(--muted);margin-bottom:12px">The server must be stopped before switching versions. Downgrading may be incompatible with existing save data.</p>
+      <div style="margin-bottom:12px;display:flex;gap:8px;align-items:center">
+        <button class="btn btn-ghost btn-sm" onclick="loadBranches()">↻ Refresh</button>
+        <span id="branch-note" style="font-size:12px;color:var(--muted)"></span>
+      </div>
+      <table id="branches-table">
+        <thead><tr><th>Branch</th><th>Description</th><th>Build ID</th><th>Released</th><th>Action</th></tr></thead>
+        <tbody id="branches-tbody"><tr><td colspan="5" style="color:var(--muted);text-align:center;padding:20px">Loading...</td></tr></tbody>
+      </table>
+    </div>
+
+    <div class="card" id="update-log-card" style="display:none">
+      <h2>Update Progress</h2>
+      <div id="update-log-box" style="background:#0a0c10;border:1px solid var(--border);border-radius:var(--radius);padding:14px;font-family:'Consolas','Courier New',monospace;font-size:12px;line-height:1.6;height:300px;overflow-y:auto;white-space:pre-wrap;word-break:break-all;color:#a0b0c0">Waiting...</div>
+    </div>
+  </div>
+
+  <!-- TROUBLESHOOT TAB -->
+  <div class="tab" id="tab-troubleshoot">
+    <div class="card">
+      <h2>System Diagnostics</h2>
+      <div style="margin-bottom:14px;display:flex;gap:8px;align-items:center">
+        <button class="btn btn-ghost btn-sm" id="diag-refresh-btn" onclick="runDiagnostics()">↻ Run Diagnostics</button>
+        <span id="diag-status" style="font-size:12px;color:var(--muted)"></span>
+      </div>
+      <div id="diag-checks"><div style="color:var(--muted);font-size:13px">Loading...</div></div>
+    </div>
+
+    <div class="card">
+      <h2>Remediation Actions</h2>
+      <p style="font-size:12px;color:var(--muted);margin-bottom:16px">These actions run in the background with live output below. Only one action can run at a time.</p>
+
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <div style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+          <div>
+            <div style="font-weight:600;margin-bottom:3px">Install SteamCMD</div>
+            <div style="font-size:12px;color:var(--muted)">Install steamcmd via apt-get. Use this if SteamCMD is missing.</div>
+          </div>
+          <button class="btn btn-ghost trouble-action-btn" onclick="startTroubleAction('install_steamcmd','Install SteamCMD','This will run: apt-get install -y steamcmd')">Install SteamCMD</button>
+        </div>
+
+        <div style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+          <div>
+            <div style="font-weight:600;margin-bottom:3px">Reinstall SteamCMD</div>
+            <div style="font-size:12px;color:var(--muted)">Force-reinstall steamcmd to fix corruption or broken Steam library state.</div>
+          </div>
+          <button class="btn btn-ghost trouble-action-btn" onclick="startTroubleAction('reinstall_steamcmd','Reinstall SteamCMD','This will run: apt-get install --reinstall -y steamcmd')">Reinstall SteamCMD</button>
+        </div>
+
+        <div style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;gap:12px">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:8px">
+            <div>
+              <div style="font-weight:600;margin-bottom:3px">Install / Repair 7D2D Server</div>
+              <div style="font-size:12px;color:var(--muted)">Download and verify all game files via SteamCMD. Also repairs missing or corrupt files. <strong>Server must be stopped first.</strong></div>
+            </div>
+            <button class="btn btn-primary trouble-action-btn" id="install-game-btn" onclick="startTroubleAction('install_game','Install / Repair 7D2D Server','SteamCMD will download and verify all game files. This may take several minutes. The server must be stopped.')">Install / Repair Game</button>
+          </div>
+          <div id="install-game-warn" class="warning-box" style="display:none;margin-top:0">
+            Server is currently running — stop it before installing or repairing game files.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Disk Usage</h2>
+      <div style="margin-bottom:14px;display:flex;gap:8px;align-items:center">
+        <button class="btn btn-ghost btn-sm" onclick="loadDiskSpace()">↻ Refresh</button>
+        <span id="disk-summary" style="font-size:12px;color:var(--muted)">Loading...</span>
+      </div>
+      <div id="disk-sections" style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px"></div>
+      <div id="disk-logs-detail" style="display:none">
+        <div style="font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:8px">Unity Output Log Files</div>
+        <div id="disk-logs-list" style="font-size:12px;color:var(--muted);font-family:monospace;margin-bottom:12px"></div>
+        <button class="btn btn-danger btn-sm" onclick="cleanLogs()">Clear Output Logs</button>
+        <span style="font-size:12px;color:var(--muted);margin-left:8px">Removes old Unity log files. The current session log is preserved if the server is running.</span>
+      </div>
+    </div>
+
+    <div class="card" id="trouble-log-card" style="display:none">
+      <h2>Action Output</h2>
+      <div id="trouble-log-box" style="background:#0a0c10;border:1px solid var(--border);border-radius:var(--radius);padding:14px;font-family:'Consolas','Courier New',monospace;font-size:12px;line-height:1.6;height:300px;overflow-y:auto;white-space:pre-wrap;word-break:break-all;color:#a0b0c0">Waiting...</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Confirm Modal -->
+<div class="modal-overlay" id="confirm-modal">
+  <div class="modal">
+    <h3 id="modal-title">Confirm</h3>
+    <p id="modal-body"></p>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-danger" id="modal-confirm-btn" onclick="modalConfirm()">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<!-- Import Player Modal -->
+<div class="modal-overlay" id="import-player-modal">
+  <div class="modal" style="min-width:420px">
+    <h3>Import Player</h3>
+    <div id="ipm-player-info" style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:12px;margin-bottom:16px;font-size:13px">
+      <div style="margin-bottom:4px"><span style="color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:0.6px">Player</span></div>
+      <div style="font-weight:700;font-size:15px" id="ipm-playername">—</div>
+      <div style="color:var(--muted);margin-top:4px" id="ipm-from">—</div>
+      <div style="color:var(--muted);margin-top:2px;font-size:12px" id="ipm-exported">—</div>
+    </div>
+    <div class="field" style="margin-bottom:14px">
+      <label for="ipm-target-save">Import into save</label>
+      <select id="ipm-target-save" style="background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:var(--radius);padding:7px 10px;font-size:13px;width:100%"></select>
+    </div>
+    <div style="margin-bottom:14px">
+      <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer">
+        <input type="checkbox" id="ipm-include-chunks" style="margin-top:3px">
+        <span style="font-size:13px">
+          Include explored map chunks <span id="ipm-chunk-count" style="color:var(--muted)"></span><br>
+          <span style="font-size:11px;color:var(--muted)">Only valid when importing to the same world seed.</span>
+        </span>
+      </label>
+    </div>
+    <div id="ipm-overwrite-warn" style="display:none" class="warning-box" style="margin-bottom:12px">Player already exists in this save — existing data will be overwritten.</div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeImportPlayerModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="confirmPlayerImport()">Import Player</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let modalCallback = null;
+let autoRefreshTimer = null;
+let configData = {};
+let settingsDirty = false;
+
+function relativeTime(dateStr) {
+  if (!dateStr) return '—';
+  // systemd format: "Mon 2024-03-18 14:22:01 UTC" or similar
+  const cleaned = dateStr.replace(/^[A-Za-z]{3}\s+/, '').replace(' UTC', '').trim();
+  const d = new Date(cleaned);
+  if (isNaN(d)) return dateStr;
+  const secs = Math.floor((Date.now() - d.getTime()) / 1000);
+  if (secs < 60) return `${secs}s ago`;
+  if (secs < 3600) return `${Math.floor(secs/60)}m ago`;
+  if (secs < 86400) return `${Math.floor(secs/3600)}h ${Math.floor((secs%3600)/60)}m ago`;
+  return `${Math.floor(secs/86400)}d ago`;
+}
+
+function updateDirtyIndicator() {
+  const btn = document.getElementById('nav-settings');
+  if (!btn) return;
+  btn.textContent = 'Server Settings' + (settingsDirty ? ' ●' : '');
+  if (settingsDirty) btn.style.color = 'var(--yellow)';
+  else btn.style.color = '';
+}
+
+function showTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  event.currentTarget.classList.add('active');
+  if (name === 'settings') loadSettings();
+  if (name === 'saves') { loadSaves(); loadBackups(); }
+  if (name === 'worldgen') loadWorldGen();
+  if (name === 'players') loadPlayers();
+  if (name === 'mods') loadMods();
+  if (name === 'logs') { loadLogs(); loadAppLog(); }
+  if (name === 'troubleshoot') loadTroubleshoot();
+  if (name === 'updates') loadUpdates();
+}
+
+function toast(msg, ok = true) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show ' + (ok ? 'ok' : 'err');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+async function api(path, method = 'GET', body = null) {
+  const opts = { method, headers: {} };
+  if (body !== null) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+  const r = await fetch(path, opts);
+  return r.json();
+}
+
+function showModal(title, body, confirmText, cb, danger = true) {
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-body').textContent = body;
+  const btn = document.getElementById('modal-confirm-btn');
+  btn.textContent = confirmText;
+  btn.className = 'btn ' + (danger ? 'btn-danger' : 'btn-primary');
+  modalCallback = cb;
+  document.getElementById('confirm-modal').classList.add('show');
+}
+
+function closeModal() {
+  document.getElementById('confirm-modal').classList.remove('show');
+  modalCallback = null;
+}
+
+function modalConfirm() {
+  const cb = modalCallback;
+  closeModal();
+  if (cb) cb();
+}
+
+function copyPort() {
+  const port = document.getElementById('info-port').textContent;
+  if (!port || port === '—') return;
+  const host = window.location.hostname;
+  navigator.clipboard.writeText(host + ':' + port).then(
+    () => toast('Connection address copied to clipboard.'),
+    () => toast('Copy failed — try manually.', false)
+  );
+}
+
+async function loadStatus() {
+  try {
+    const d = await api('/api/status');
+    const dot = document.getElementById('status-dot');
+    const txt = document.getElementById('status-text');
+    dot.className = 'dot ' + (d.running ? 'running' : 'stopped');
+    txt.textContent = d.running ? 'Running' : 'Stopped';
+    const hDot = document.getElementById('header-status-dot');
+    const hTxt = document.getElementById('header-status-text');
+    if (hDot) hDot.className = 'dot ' + (d.running ? 'running' : 'stopped');
+    if (hTxt) { hTxt.textContent = d.running ? 'Running' : 'Stopped'; hTxt.style.color = d.running ? 'var(--green)' : 'var(--red)'; }
+    document.getElementById('autostart-toggle').checked = d.autostart;
+    document.getElementById('info-pid').textContent = d.pid || '—';
+    const uptimeEl = document.getElementById('info-uptime');
+    if (d.uptime) {
+      uptimeEl.textContent = relativeTime(d.uptime);
+      uptimeEl.title = d.uptime.replace(' UTC', '');
+    } else {
+      uptimeEl.textContent = '—';
+      uptimeEl.title = '';
+    }
+  } catch(e) { }
+  try {
+    const cfg = await api('/api/config');
+    const map = {};
+    cfg.settings.forEach(s => map[s.key] = s.value);
+    document.getElementById('info-world').textContent = map.GameWorld || '—';
+    document.getElementById('info-save').textContent = map.GameName || '—';
+    document.getElementById('info-players').textContent = map.ServerMaxPlayerCount || '—';
+    document.getElementById('info-port').textContent = map.ServerPort || '—';
+    document.getElementById('server-name').textContent = map.ServerName || 'Server';
+  } catch(e) { }
+  try {
+    const ver = await api('/api/version');
+    document.getElementById('info-version').textContent = ver.version || '—';
+  } catch(e) { }
+  try {
+    const pl = await api('/api/players');
+    const onlineEl = document.getElementById('info-online');
+    if (onlineEl) {
+      const count = (pl.players || []).filter(p => p.online).length;
+      onlineEl.textContent = pl.telnet_available ? String(count) : '—';
+    }
+  } catch(e) { }
+}
+
+async function serverAction(action) {
+  const dot = document.getElementById('status-dot');
+  const txt = document.getElementById('status-text');
+  dot.className = 'dot';
+  txt.textContent = action === 'stop' ? 'Stopping...' : action === 'start' ? 'Starting...' : 'Restarting...';
+  document.getElementById('btn-start').disabled = true;
+  document.getElementById('btn-stop').disabled = true;
+  document.getElementById('btn-restart').disabled = true;
+  toast(action === 'stop' ? 'Stopping server...' : action === 'start' ? 'Starting server...' : 'Restarting server...');
+  try {
+    const r = await api('/api/server/' + action, 'POST');
+    if (r.ok) {
+      toast(action.charAt(0).toUpperCase() + action.slice(1) + ' complete.');
+      pollStatus(8, 1500);
+    } else {
+      toast('Error: ' + (r.error || 'unknown'), false);
+      loadStatus();
+    }
+  } catch(e) {
+    toast('Request failed: ' + e.message, false);
+    loadStatus();
+  } finally {
+    document.getElementById('btn-start').disabled = false;
+    document.getElementById('btn-stop').disabled = false;
+    document.getElementById('btn-restart').disabled = false;
+  }
+}
+
+function pollStatus(times, interval) {
+  loadStatus();
+  if (times > 1) setTimeout(() => pollStatus(times - 1, interval), interval);
+}
+
+async function setAutostart(enable) {
+  const r = await api('/api/server/autostart', 'POST', { enable });
+  if (r.ok) toast('Auto-start ' + (enable ? 'enabled' : 'disabled'));
+  else { toast('Failed: ' + (r.error || 'unknown'), false); loadStatus(); }
+}
+
+async function loadSettings() {
+  const grid = document.getElementById('settings-grid');
+  grid.innerHTML = '<div style="color:var(--muted)">Loading...</div>';
+  const d = await api('/api/config');
+  configData = {};
+  d.settings.forEach(s => configData[s.key] = s);
+
+  const sections = {
+    'Server Identity': ['ServerName','ServerDescription','ServerWebsiteURL','ServerPassword','ServerLoginConfirmationText','Region','Language'],
+    'Network': ['ServerPort','ServerVisibility','ServerMaxPlayerCount'],
+    'World & Save': ['GameWorld','WorldGenSeed','WorldGenSize','GameName'],
+    'Gameplay': ['GameDifficulty','XPMultiplier','DayNightLength','DayLightLength','BuildCreate','DeathPenalty','DropOnDeath','PlayerKillingMode'],
+    'Blood Moon': ['BloodMoonFrequency','BloodMoonRange','BloodMoonEnemyCount'],
+    'Zombies': ['EnemySpawnMode','ZombieMove','ZombieMoveNight','ZombieFeralMove','ZombieBMMove','BlockDamageAI','BlockDamageAIBM','MaxSpawnedZombies','MaxSpawnedAnimals'],
+    'Loot': ['LootAbundance','LootRespawnDays','AirDropFrequency'],
+    'Land Claims': ['LandClaimCount','LandClaimSize','LandClaimExpiryTime'],
+    'Security': ['EACEnabled','ServerAllowCrossplay'],
+    'Admin': ['WebDashboardEnabled','WebDashboardPort','TelnetEnabled','TelnetPort'],
+  };
+
+  let html = '';
+  for (const [sec, keys] of Object.entries(sections)) {
+    const fields = keys.filter(k => configData[k]);
+    if (!fields.length) continue;
+    html += `<div class="section-label">${sec}</div>`;
+    for (const key of fields) {
+      const s = configData[key];
+      html += buildField(s);
+    }
+  }
+  grid.innerHTML = html;
+  settingsDirty = false;
+  updateDirtyIndicator();
+  grid.querySelectorAll('input, select').forEach(el => {
+    el.addEventListener('change', () => { settingsDirty = true; updateDirtyIndicator(); validateSettings(); });
+    el.addEventListener('input', () => { settingsDirty = true; updateDirtyIndicator(); validateSettings(); });
+  });
+  validateSettings();
+}
+
+const SETTING_RULES = [
+  {
+    severity: 'error',
+    check: v => parseInt(v.XPMultiplier) > 300 && v.EACEnabled === 'true',
+    message: 'XP Multiplier above 300 with EAC enabled will crash the server on startup.'
+  },
+  {
+    severity: 'error',
+    check: v => parseInt(v.XPMultiplier) > 300 && v.ServerAllowCrossplay === 'true',
+    message: 'XP Multiplier above 300 with Crossplay enabled will crash the server on startup.'
+  },
+  {
+    severity: 'error',
+    check: v => parseInt(v.DayNightLength) >= 200,
+    message: 'Day/Night length \u2265 200 breaks time mechanics (200\u2013400 all behave the same; >400 time stops).'
+  },
+  {
+    severity: 'warn',
+    check: v => v.ServerAllowCrossplay === 'true' && v.EACEnabled !== 'true',
+    message: 'Crossplay requires EAC enabled \u2014 console players will be unable to join.'
+  },
+  {
+    severity: 'warn',
+    check: v => v.ServerAllowCrossplay === 'true' && parseInt(v.ServerMaxPlayerCount) > 8,
+    message: 'Crossplay supports a maximum of 8 players \u2014 console players will be blocked above this limit.'
+  },
+  {
+    severity: 'warn',
+    check: v => v.ServerAllowCrossplay === 'true' && ![25,50,75,100,125,150,175,200,300].includes(parseInt(v.XPMultiplier)),
+    message: 'Crossplay requires XP Multiplier to be one of: 25, 50, 75, 100, 125, 150, 175, 200, 300.'
+  },
+  {
+    severity: 'warn',
+    check: v => parseInt(v.MaxSpawnedZombies) > 80,
+    message: 'Very high zombie counts above 80 cause significant CPU performance issues.'
+  },
+  {
+    severity: 'warn',
+    check: v => parseInt(v.BloodMoonEnemyCount) > 64,
+    message: 'Blood moon enemy count above 64 causes significant performance issues during blood moons.'
+  }
+];
+
+function getCurrentSettingValues() {
+  const vals = {};
+  for (const key of Object.keys(configData)) {
+    const el = document.getElementById('cfg_' + key);
+    if (el) vals[key] = el.type === 'checkbox' ? String(el.checked) : el.value;
+  }
+  return vals;
+}
+
+function validateSettings() {
+  const v = getCurrentSettingValues();
+  const issues = SETTING_RULES.filter(r => { try { return r.check(v); } catch(e) { return false; } });
+  const box = document.getElementById('settings-issues');
+  if (!box) return;
+  if (!issues.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
+  box.style.display = '';
+  box.innerHTML = issues.map(r =>
+    `<div class="${r.severity === 'error' ? 'error-box' : 'warning-box'}" style="margin-bottom:6px">
+      <strong>${r.severity === 'error' ? '&#x26D4; Error' : '&#x26A0; Warning'}:</strong> ${r.message}
+    </div>`
+  ).join('');
+}
+
+function buildField(s) {
+  const { key, label, type, value } = s;
+  if (type === 'bool') {
+    const checked = value === 'true' ? 'checked' : '';
+    return `<div class="field"><label for="cfg_${key}">${label}</label>
+      <div class="bool-wrap"><label class="toggle"><input type="checkbox" id="cfg_${key}" ${checked}><span class="toggle-slider"></span></label></div></div>`;
+  }
+  if (type.startsWith('select:')) {
+    const opts = type.slice(7).split(',');
+    let optHtml = opts.map(o => {
+      const [v, lbl] = o.includes('=') ? o.split('=') : [o, o];
+      const sel = v === value ? 'selected' : '';
+      return `<option value="${v}" ${sel}>${lbl}</option>`;
+    }).join('');
+    return `<div class="field"><label for="cfg_${key}">${label}</label><select id="cfg_${key}">${optHtml}</select></div>`;
+  }
+  return `<div class="field"><label for="cfg_${key}">${label}</label>
+    <input type="${type === 'number' ? 'number' : 'text'}" id="cfg_${key}" value="${escHtml(value)}"></div>`;
+}
+
+function escHtml(s) { return String(s).replace(/&/g,'&').replace(/"/g,'"').replace(/</g,'<'); }
+
+function filterSettings(q) {
+  q = q.toLowerCase();
+  const grid = document.getElementById('settings-grid');
+  grid.querySelectorAll('.field').forEach(el => {
+    const text = el.textContent.toLowerCase();
+    el.style.display = (!q || text.includes(q)) ? '' : 'none';
+  });
+  // Hide section labels with no visible fields beneath them
+  grid.querySelectorAll('.section-label').forEach(label => {
+    let next = label.nextElementSibling;
+    let hasVisible = false;
+    while (next && !next.classList.contains('section-label')) {
+      if (next.style.display !== 'none') { hasVisible = true; break; }
+      next = next.nextElementSibling;
+    }
+    label.style.display = hasVisible ? '' : 'none';
+  });
+}
+
+async function saveConfig() {
+  const btn = document.getElementById('save-settings-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Saving...';
+  const updates = {};
+  for (const key of Object.keys(configData)) {
+    const el = document.getElementById('cfg_' + key);
+    if (!el) continue;
+    updates[key] = el.type === 'checkbox' ? String(el.checked) : el.value;
+  }
+  try {
+    const r = await api('/api/config', 'POST', { settings: updates });
+    if (r.ok) { toast('Settings saved. Restart server to apply.'); settingsDirty = false; updateDirtyIndicator(); }
+    else toast('Save failed: ' + (r.error || 'unknown'), false);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '✓ Save Settings';
+  }
+}
+
+async function loadSaves() {
+  const tbody = document.getElementById('saves-tbody');
+  tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);text-align:center;padding:20px">Loading...</td></tr>';
+  const d = await api('/api/saves');
+  if (!d.saves.length) { tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);text-align:center;padding:20px">No saves found.</td></tr>'; return; }
+  tbody.innerHTML = d.saves.map(s => {
+    const isActive = s.world === d.active_world && s.save === d.active_save;
+    const rowStyle = isActive ? ' style="background:rgba(61,186,111,0.07);border-left:3px solid var(--green);"' : '';
+    return `<tr${rowStyle}>
+      <td>${isActive ? '<span style="color:var(--green);font-weight:700;">⬤</span> ' : ''}${escHtml(s.world)}</td>
+      <td style="font-weight:${isActive ? '700' : '400'}">${escHtml(s.save)}${isActive ? ' <span class="badge badge-active" style="margin-left:6px">Active</span>' : ''}</td>
+      <td>${s.size_mb} MB</td>
+      <td><div class="actions-row">
+        ${!isActive ? `<button class="btn btn-ghost btn-sm" onclick="activateSave('${escHtml(s.world)}','${escHtml(s.save)}')">▶ Set Active</button>` : ''}
+        <button class="btn btn-ghost btn-sm" onclick="backupSave('${escHtml(s.world)}','${escHtml(s.save)}')">💾 Backup</button>
+        ${!isActive ? `<button class="btn btn-danger btn-sm" onclick="deleteSave('${escHtml(s.world)}','${escHtml(s.save)}')">✕ Delete</button>` : ''}
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+
+async function activateSave(world, save) {
+  showModal(
+    'Set Active Save',
+    `Switch to "${save}" on world "${world}"? The server must be restarted for changes to take effect.`,
+    'Set Active',
+    async () => {
+      const r = await api('/api/saves/activate', 'POST', { world, save });
+      if (r.ok) { toast('Active save updated. Restart to apply.'); loadSaves(); loadStatus(); }
+      else toast('Failed: ' + (r.error || 'unknown'), false);
+    },
+    false
+  );
+}
+
+async function backupSave(world, save) {
+  toast('Creating backup... This may take a moment.');
+  const r = await api('/api/saves/backup', 'POST', { world, save });
+  if (r.ok) { toast(`Backup created: ${r.filename} (${r.size_mb} MB)`); loadBackups(); }
+  else toast('Backup failed: ' + (r.error || 'unknown'), false);
+}
+
+async function deleteSave(world, save) {
+  showModal(
+    'Delete Save',
+    `Permanently delete save "${save}" on world "${world}"? This cannot be undone.`,
+    'Delete',
+    async () => {
+      const r = await api('/api/saves/delete', 'POST', { world, save });
+      if (r.ok) { toast('Save deleted.'); loadSaves(); }
+      else toast('Delete failed: ' + (r.error || 'unknown'), false);
+    },
+    true
+  );
+}
+
+async function loadBackups() {
+  const tbody = document.getElementById('backups-tbody');
+  tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);text-align:center;padding:20px">Loading...</td></tr>';
+  const d = await api('/api/backups');
+  if (!d.backups.length) { tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);text-align:center;padding:20px">No backups yet.</td></tr>'; return; }
+  const sortedBackups = [...d.backups].sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''));
+  tbody.innerHTML = sortedBackups.map(b => {
+    const ts = b.timestamp ? b.timestamp.replace(/_/g, ' ').replace(/(\d{4})(\d{2})(\d{2}) (\d{2})(\d{2})(\d{2})/, '$1-$2-$3 $4:$5:$6') : '?';
+    return `<tr>
+      <td>${escHtml(b.world)}</td>
+      <td>${escHtml(b.save)}</td>
+      <td>${ts}</td>
+      <td>${b.size_mb} MB</td>
+      <td><div class="actions-row">
+        <button class="btn btn-ghost btn-sm" onclick="restoreBackup('${escHtml(b.filename)}','${escHtml(b.world)}','${escHtml(b.save)}')">↻ Restore</button>
+        <a class="btn btn-ghost btn-sm" href="/api/backups/export/${encodeURIComponent(b.filename)}" download>⬇ Export</a>
+        <button class="btn btn-danger btn-sm" onclick="deleteBackup('${escHtml(b.filename)}')">✕ Delete</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+
+async function restoreBackup(filename, world, save) {
+  showModal('Restore Backup', `Restore "${save}" on "${world}" from backup? This will overwrite the current save data. Stop the server first.`, 'Restore', async () => {
+    toast('Restoring backup...');
+    const r = await api('/api/saves/restore', 'POST', { filename });
+    if (r.ok) { toast('Backup restored successfully.'); loadSaves(); }
+    else toast('Restore failed: ' + (r.error || 'unknown'), false);
+  });
+}
+
+async function deleteBackup(filename) {
+  showModal(
+    'Delete Backup',
+    'Permanently delete this backup file? This cannot be undone.',
+    'Delete',
+    async () => {
+      const r = await api('/api/backups/delete', 'POST', { filename });
+      if (r.ok) { toast('Backup deleted.'); loadBackups(); }
+      else toast('Delete failed: ' + (r.error || 'unknown'), false);
+    },
+    true
+  );
+}
+
+async function importBackup(input) {
+  const file = input.files[0];
+  if (!file) return;
+  input.value = '';
+  if (!file.name.endsWith('.tar.xz')) { toast('Invalid file. Must be a .tar.xz backup.', false); return; }
+  toast('Uploading backup...');
+  const form = new FormData();
+  form.append('file', file);
+  try {
+    const r = await fetch('/api/backups/import', { method: 'POST', body: form });
+    const d = await r.json();
+    if (d.ok) { toast(`Imported: ${d.filename} (${d.size_mb} MB)`); loadBackups(); }
+    else toast('Import failed: ' + (d.error || 'unknown'), false);
+  } catch(e) { toast('Import failed: ' + e.message, false); }
+}
+
+async function loadLogs() {
+  const lines = document.getElementById('log-lines').value;
+  const box = document.getElementById('log-box');
+  const d = await api('/api/logs?lines=' + lines);
+  const raw = d.log || 'No log output.';
+  box.innerHTML = raw.split('\n').map(line => {
+    const esc = line.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+    if (/\bERR\b/.test(line) || /\bEXC\b/.test(line)) return `<span class="log-err">${esc}</span>`;
+    if (/\bWRN\b/.test(line)) return `<span class="log-wrn">${esc}</span>`;
+    return `<span class="log-inf">${esc}</span>`;
+  }).join('\n');
+  box.scrollTop = box.scrollHeight;
+}
+
+function toggleAutoRefresh(enabled) {
+  clearInterval(autoRefreshTimer);
+  if (enabled) autoRefreshTimer = setInterval(() => { loadLogs(); loadAppLog(); }, 5000);
+}
+
+async function loadAppLog() {
+  const lines = document.getElementById('app-log-lines').value;
+  const box = document.getElementById('app-log-box');
+  const d = await api('/api/app-log?lines=' + lines);
+  const entries = d.entries || [];
+  if (!entries.length) {
+    box.innerHTML = '<span style="color:var(--muted)">No activity recorded yet.</span>';
+    return;
+  }
+  box.innerHTML = entries.map(e => {
+    const color = e.status === 'ok' ? 'var(--green)' : 'var(--red)';
+    const icon = e.status === 'ok' ? '✓' : '✗';
+    const detail = e.detail ? ` <span style="color:var(--muted)">— ${e.detail}</span>` : '';
+    return `<span class="log-inf"><span style="color:var(--muted)">${e.ts}</span>  <span style="color:${color}">${icon}</span>  ${e.action}${detail}</span>`;
+  }).join('\n');
+}
+
+function clearAppLog() {
+  showModal('Clear Activity Log', 'This will permanently delete all manager activity log entries.', async () => {
+    await api('/api/app-log/clear', 'POST');
+    loadAppLog();
+    toast('Activity log cleared.');
+  });
+}
+
+document.getElementById('confirm-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+// ── World Gen ─────────────────────────────────────────────────────────────────
+
+async function loadWorldGen() {
+  const tbody = document.getElementById('genworlds-tbody');
+  tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);text-align:center;padding:20px">Loading...</td></tr>';
+  const [wData, cfg] = await Promise.all([api('/api/worlds/generated'), api('/api/config')]);
+  const cfgMap = {};
+  cfg.settings.forEach(s => cfgMap[s.key] = s.value);
+  const activeWorld = cfgMap.GameWorld || '';
+  // Pre-populate the form if fields are empty
+  const wgWorldEl = document.getElementById('wg-world-name');
+  const wgSaveEl = document.getElementById('wg-save-name');
+  const wgSizeEl = document.getElementById('wg-size');
+  if (wgWorldEl && !wgWorldEl.value && cfgMap.GameWorld) wgWorldEl.value = cfgMap.GameWorld;
+  if (wgSaveEl && !wgSaveEl.value && cfgMap.GameName) wgSaveEl.value = cfgMap.GameName;
+  if (wgSizeEl && cfgMap.WorldGenSize) wgSizeEl.value = cfgMap.WorldGenSize;
+
+  if (!wData.worlds || !wData.worlds.length) {
+    tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);text-align:center;padding:20px">No generated worlds found.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = wData.worlds.map(w => {
+    const isActive = w.name === activeWorld;
+    return `<tr${isActive ? ' style="background:rgba(61,186,111,0.07)"' : ''}>
+      <td>${escHtml(w.name)}${isActive ? ' <span class="badge badge-active" style="margin-left:6px">Active</span>' : ''}</td>
+      <td style="font-size:12px;color:var(--muted)">${escHtml(w.seed || '—')}</td>
+      <td style="font-size:12px;color:var(--muted)">${w.map_size ? w.map_size + 'px' : '—'}</td>
+      <td>${w.size_mb} MB</td>
+      <td>${isActive
+        ? '<span style="color:var(--muted);font-size:12px">In use</span>'
+        : `<button class="btn btn-danger btn-sm" onclick="deleteGenWorld('${escHtml(w.name)}',${w.size_mb})">✕ Delete</button>`
+      }</td>
+    </tr>`;
+  }).join('');
+}
+
+async function applyWorldGen() {
+  const worldName = document.getElementById('wg-world-name').value.trim();
+  const size = document.getElementById('wg-size').value;
+  const saveName = document.getElementById('wg-save-name').value.trim();
+  if (!worldName) { toast('World name is required.', false); return; }
+  if (!saveName)  { toast('Save name is required.', false); return; }
+  const resultEl = document.getElementById('worldgen-result');
+  resultEl.style.display = 'none';
+  showModal(
+    'Apply World Gen Config',
+    `Generate world "${worldName}" (size ${size}) with save "${saveName}". The world name is also the seed. Restart the server to apply — generation runs on first boot (5–20+ min).`,
+    'Apply',
+    async () => {
+      const r = await api('/api/worldgen/setup', 'POST', { worldName, size, saveName });
+      if (r.ok) {
+        if (r.already_exists) {
+          resultEl.textContent = 'Note: ' + r.warning;
+          resultEl.style.display = 'block';
+        }
+        toast('World gen config applied. Restart the server to proceed.');
+        loadWorldGen();
+        loadStatus();
+      } else {
+        toast('Failed: ' + (r.error || 'unknown'), false);
+      }
+    },
+    false
+  );
+}
+
+async function deleteGenWorld(name, sizeMb) {
+  showModal(
+    'Delete Generated World',
+    `Permanently delete world "${name}" (${sizeMb} MB)? Any saves that use this world will no longer load. This cannot be undone.`,
+    'Delete World',
+    async () => {
+      const r = await api('/api/worlds/generated/delete', 'POST', { name });
+      if (r.ok) { toast(`World "${name}" deleted.`); loadWorldGen(); }
+      else toast('Delete failed: ' + (r.error || 'unknown'), false);
+    },
+    true
+  );
+}
+
+// ── Players ───────────────────────────────────────────────────────────────────
+
+let allPlayers = [];
+
+async function loadPlayers() {
+  const telnetEl = document.getElementById('telnet-status');
+  const onlineEl = document.getElementById('online-players-section');
+  const tbody = document.getElementById('players-tbody');
+  telnetEl.textContent = 'Checking...';
+  telnetEl.style.color = 'var(--muted)';
+  tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);text-align:center;padding:20px">Loading...</td></tr>';
+
+  const d = await api('/api/players');
+
+  if (d.telnet_available) {
+    telnetEl.textContent = `Telnet connected — ${d.online_count} player(s) online`;
+    telnetEl.style.color = 'var(--green)';
+  } else {
+    // Check if server is actually running to give a clearer message
+    try {
+      const st = await api('/api/status');
+      if (!st.running) {
+        telnetEl.textContent = 'Telnet unavailable — server is stopped';
+      } else {
+        telnetEl.textContent = 'Telnet unavailable — port unreachable (check telnet config)';
+        telnetEl.style.color = 'var(--yellow)';
+      }
+    } catch(e) {
+      telnetEl.textContent = 'Telnet unavailable';
+    }
+    if (telnetEl.style.color !== 'var(--yellow)') telnetEl.style.color = 'var(--muted)';
+  }
+
+  const online = (d.players || []).filter(p => p.online);
+  if (online.length === 0) {
+    onlineEl.innerHTML = '<div style="color:var(--muted);font-size:13px">No players currently online.</div>';
+  } else {
+    onlineEl.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:10px">' +
+      online.map(p => `
+        <div class="player-card">
+          <div style="font-weight:700;margin-bottom:4px">
+            <span class="dot running" style="display:inline-block;margin-right:6px;vertical-align:middle"></span>
+            ${escHtml(p.playername)}
+          </div>
+          <div style="font-size:12px;color:var(--muted)">${escHtml(p.nativeplatform || p.platform)} · Ping: <span class="${pingClass(p.ping)}">${p.ping}ms</span></div>
+          <div style="font-size:12px;color:var(--muted)">World: ${escHtml(p.world || '?')}</div>
+        </div>`).join('') + '</div>';
+  }
+
+  allPlayers = d.players || [];
+  renderPlayersTable(allPlayers);
+  document.getElementById('player-count').textContent = `${allPlayers.length} player(s) in history`;
+}
+
+function pingClass(ping) {
+  if (!ping && ping !== 0) return '';
+  if (ping < 80)  return 'ping-good';
+  if (ping < 150) return 'ping-ok';
+  return 'ping-bad';
+}
+
+function filterPlayers() {
+  const q = document.getElementById('player-search').value.toLowerCase();
+  renderPlayersTable(allPlayers.filter(p =>
+    (p.playername || '').toLowerCase().includes(q) ||
+    (p.nativeplatform || p.platform || '').toLowerCase().includes(q) ||
+    (p.world || '').toLowerCase().includes(q) ||
+    (p.save || '').toLowerCase().includes(q)
+  ));
+}
+
+function renderPlayersTable(players) {
+  const tbody = document.getElementById('players-tbody');
+  if (!players.length) {
+    tbody.innerHTML = '<tr><td colspan="6" style="color:var(--muted);text-align:center;padding:20px">No players found.</td></tr>';
+    return;
+  }
+  const sorted = [...players].sort((a, b) => {
+    if (a.online !== b.online) return a.online ? -1 : 1;
+    return (b.lastlogin || '').localeCompare(a.lastlogin || '');
+  });
+  tbody.innerHTML = sorted.map(p => {
+    const onlineBadge = p.online ? ` <span class="badge badge-online" style="margin-left:6px">● Online</span>` : '';
+    const exportUrl = `/api/players/export?world=${encodeURIComponent(p.world)}&save=${encodeURIComponent(p.save)}&userid=${encodeURIComponent(p.userid)}`;
+    return `<tr>
+      <td style="font-weight:600">${escHtml(p.playername)}${onlineBadge}</td>
+      <td><span class="badge badge-blue">${escHtml(p.nativeplatform || p.platform)}</span></td>
+      <td style="font-size:12px;color:var(--muted)">${escHtml(p.world || '?')} / ${escHtml(p.save || '?')}</td>
+      <td style="font-size:12px">${escHtml(p.lastlogin || '—')}</td>
+      <td style="font-size:11px;color:var(--muted);font-family:monospace">${escHtml(p.position || '—')}</td>
+      <td><div class="actions-row">
+        <a class="btn btn-ghost btn-sm" href="${exportUrl}" download>⬇ Export</a>
+        <button class="btn btn-danger btn-sm" onclick="deletePlayer('${escHtml(p.world)}','${escHtml(p.save)}','${escHtml(p.userid)}','${escHtml(p.playername)}')">✕ Delete</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+
+// ── Player Import ──────────────────────────────────────────────────────────────
+
+let importPlayerFile = null;
+
+async function playerImportFileSelected(input) {
+  const file = input.files[0];
+  input.value = '';
+  if (!file) return;
+  if (!file.name.endsWith('.tar.gz')) { toast('File must be a .tar.gz player export.', false); return; }
+  toast('Reading player export...');
+  const form = new FormData();
+  form.append('file', file);
+  try {
+    const r = await fetch('/api/players/import/preview', { method: 'POST', body: form });
+    const d = await r.json();
+    if (!d.ok) { toast('Invalid file: ' + (d.error || 'unknown'), false); return; }
+    importPlayerFile = file;
+    await showImportPlayerModal(d.meta);
+  } catch(e) { toast('Failed to read file: ' + e.message, false); }
+}
+
+async function showImportPlayerModal(meta) {
+  const p = meta.player || {};
+  document.getElementById('ipm-playername').textContent = `${p.playername || '?'} (${p.nativeplatform || p.platform || '?'})`;
+  document.getElementById('ipm-from').textContent = `From: ${p.source_world || '?'} / ${p.source_save || '?'}`;
+  document.getElementById('ipm-exported').textContent = `Exported: ${meta.exported_at || '?'}`;
+  const chunkEl = document.getElementById('ipm-chunk-count');
+  chunkEl.textContent = meta.chunk_count ? `(${meta.chunk_count} files)` : '(none)';
+  document.getElementById('ipm-include-chunks').checked = false;
+  document.getElementById('ipm-include-chunks').disabled = !meta.chunk_count;
+  document.getElementById('ipm-overwrite-warn').style.display = 'none';
+
+  // Populate save dropdown
+  const sel = document.getElementById('ipm-target-save');
+  sel.innerHTML = '<option value="">Loading saves...</option>';
+  const saves = await api('/api/saves');
+  sel.innerHTML = saves.saves.map(s =>
+    `<option value="${escHtml(s.world)}|||${escHtml(s.save)}">${escHtml(s.world)} / ${escHtml(s.save)}${s.world === saves.active_world && s.save === saves.active_save ? ' (active)' : ''}</option>`
+  ).join('');
+
+  // Check if player already exists in selected save
+  sel.onchange = async () => checkPlayerExists(p.userid, sel.value);
+  if (saves.saves.length) checkPlayerExists(p.userid, sel.value);
+
+  document.getElementById('import-player-modal').classList.add('show');
+}
+
+async function checkPlayerExists(userid, selVal) {
+  const warnEl = document.getElementById('ipm-overwrite-warn');
+  if (!selVal || !userid) { warnEl.style.display = 'none'; return; }
+  const [world, save] = selVal.split('|||');
+  try {
+    const d = await api('/api/players');
+    const exists = (d.players || []).some(p => p.userid === userid && p.world === world && p.save === save);
+    warnEl.style.display = exists ? 'block' : 'none';
+  } catch(e) { warnEl.style.display = 'none'; }
+}
+
+function closeImportPlayerModal() {
+  document.getElementById('import-player-modal').classList.remove('show');
+  importPlayerFile = null;
+}
+
+async function confirmPlayerImport() {
+  if (!importPlayerFile) return;
+  const selVal = document.getElementById('ipm-target-save').value;
+  if (!selVal) { toast('Please select a target save.', false); return; }
+  const [targetWorld, targetSave] = selVal.split('|||');
+  const includeChunks = document.getElementById('ipm-include-chunks').checked;
+  const fileToImport = importPlayerFile;
+  closeImportPlayerModal();
+  toast('Importing player...');
+  const form = new FormData();
+  form.append('file', fileToImport);
+  form.append('targetWorld', targetWorld);
+  form.append('targetSave', targetSave);
+  form.append('includeChunks', includeChunks ? 'true' : 'false');
+  try {
+    const r = await fetch('/api/players/import', { method: 'POST', body: form });
+    const d = await r.json();
+    if (d.ok) {
+      const msg = d.already_existed
+        ? `${d.playername} imported (existing entry overwritten).`
+        : `${d.playername} imported into ${targetWorld} / ${targetSave}.`;
+      toast(msg);
+      loadPlayers();
+    } else {
+      toast('Import failed: ' + (d.error || 'unknown'), false);
+    }
+  } catch(e) { toast('Import failed: ' + e.message, false); }
+}
+
+document.getElementById('import-player-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeImportPlayerModal();
+});
+
+async function deletePlayer(world, save, userid, name) {
+  showModal(
+    'Delete Player',
+    `Permanently delete "${name}" from save "${save}" on world "${world}"? This removes all player files (.ttp, chunks) and their registry entry. This cannot be undone.`,
+    'Delete Player',
+    async () => {
+      const r = await api('/api/players/delete', 'POST', { world, save, userid });
+      if (r.ok) { toast(`Player "${name}" deleted.`); loadPlayers(); }
+      else toast('Delete failed: ' + (r.error || 'unknown'), false);
+    },
+    true
+  );
+}
+
+// ── Updates ────────────────────────────────────────────────────────────────────
+let _currentBranch = null, _currentBuildid = null, updatePollTimer = null;
+
+async function loadVersionInfo() {
+  const d = await api('/api/version');
+  _currentBranch = d.branch;
+  _currentBuildid = d.buildid;
+  document.getElementById('upd-version').textContent = d.version || '—';
+  document.getElementById('upd-buildid').textContent = d.buildid || '—';
+  document.getElementById('upd-branch').textContent = d.branch || '—';
+}
+
+async function loadBranches() {
+  const tbody = document.getElementById('branches-tbody');
+  const note = document.getElementById('branch-note');
+  tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);text-align:center;padding:20px">Querying Steam — may take a few seconds...</td></tr>';
+  note.textContent = 'Querying Steam...';
+  try {
+    const d = await api('/api/version/branches');
+    note.textContent = 'Results cached for 5 minutes.';
+    if (!d.branches || !d.branches.length) {
+      tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);text-align:center;padding:20px">No branch data available.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = d.branches.map(b => {
+      const isCurrent = b.name === _currentBranch;
+      const sameBuild = !isCurrent && b.buildid === _currentBuildid;
+      const date = b.timeupdated ? new Date(parseInt(b.timeupdated) * 1000).toLocaleDateString() : '—';
+      return `<tr${isCurrent ? ' style="background:rgba(61,186,111,0.07)"' : ''}>
+        <td><code style="font-size:12px">${escHtml(b.name)}</code>${isCurrent ? ' <span class="badge badge-active" style="margin-left:6px">Installed</span>' : ''}</td>
+        <td style="font-size:12px;color:var(--muted)">${escHtml(b.description || '—')}</td>
+        <td style="font-size:12px;font-family:monospace">${escHtml(b.buildid || '—')}${sameBuild ? ' <span style="color:var(--muted);font-size:11px">(same build)</span>' : ''}</td>
+        <td style="font-size:12px;color:var(--muted)">${date}</td>
+        <td>${isCurrent
+          ? '<span style="color:var(--muted);font-size:12px">Current</span>'
+          : `<button class="btn btn-primary btn-sm" onclick="switchBranch('${escHtml(b.name)}','${escHtml(b.description || b.name)}')">${sameBuild ? 'Reinstall' : b.name === _currentBranch ? 'Update' : 'Switch Branch'}</button>`
+        }</td>
+      </tr>`;
+    }).join('');
+  } catch(e) {
+    tbody.innerHTML = `<tr><td colspan="5" style="color:var(--red);text-align:center;padding:20px">Failed: ${escHtml(e.message)}</td></tr>`;
+    note.textContent = '';
+  }
+}
+
+async function loadUpdates() {
+  await loadVersionInfo();
+  loadBranches();
+  const status = await api('/api/version/update/status');
+  if (status.running) {
+    document.getElementById('update-log-card').style.display = 'block';
+    startUpdatePolling();
+  } else if (status.done && status.log && status.log.length) {
+    document.getElementById('update-log-card').style.display = 'block';
+    document.getElementById('update-log-box').textContent = status.log.join('\n');
+  }
+}
+
+function switchBranch(branch, description) {
+  showModal(
+    'Install / Switch Branch',
+    `Switch to "${branch}" (${description})? The server must be stopped first. SteamCMD will download and install the new version.`,
+    'Install',
+    async () => {
+      const r = await api('/api/version/update', 'POST', { branch });
+      if (!r.ok) { showModal('Install Failed', r.error || 'Unknown error', 'OK', () => {}, false); return; }
+      toast(`Installing ${branch}...`);
+      document.getElementById('update-log-card').style.display = 'block';
+      document.getElementById('update-log-box').textContent = 'Starting...\n';
+      startUpdatePolling();
+    },
+    false
+  );
+}
+
+function startUpdatePolling() {
+  clearInterval(updatePollTimer);
+  updatePollTimer = setInterval(pollUpdateStatus, 2000);
+}
+
+async function pollUpdateStatus() {
+  try {
+    const d = await api('/api/version/update/status');
+    const box = document.getElementById('update-log-box');
+    box.textContent = (d.log || []).join('\n');
+    box.scrollTop = box.scrollHeight;
+    if (d.done) {
+      clearInterval(updatePollTimer);
+      updatePollTimer = null;
+      if (d.exit_code === 0) {
+        toast('Update complete!');
+        await loadVersionInfo();
+        loadBranches();
+      } else {
+        toast('Update failed — check the log.', false);
+      }
+    }
+  } catch(e) {
+    clearInterval(updatePollTimer);
+    updatePollTimer = null;
+  }
+}
+
+// ── Mods ───────────────────────────────────────────────────────────────────────
+
+async function loadMods() {
+  const storeEl = document.getElementById('store-list');
+  const installedEl = document.getElementById('installed-list');
+  const bannerEl = document.getElementById('mods-restart-banner');
+  storeEl.innerHTML = '<div style="color:var(--muted);font-size:13px">Loading...</div>';
+  installedEl.innerHTML = '<div style="color:var(--muted);font-size:13px">Loading...</div>';
+  try {
+    const d = await api('/api/mods');
+    if (bannerEl) bannerEl.style.display = d.server_running ? 'block' : 'none';
+    storeEl.innerHTML = d.store && d.store.length
+      ? d.store.map(m => renderModCard(m, 'store')).join('')
+      : '<div style="color:var(--muted);font-size:13px;padding:12px 0">No mods in store — upload a .zip to get started.</div>';
+    installedEl.innerHTML = d.installed && d.installed.length
+      ? d.installed.map(m => renderModCard(m, 'installed')).join('')
+      : '<div style="color:var(--muted);font-size:13px;padding:12px 0">No mods installed.</div>';
+  } catch(e) {
+    storeEl.innerHTML = `<div style="color:var(--red);font-size:13px">Failed to load: ${escHtml(e.message)}</div>`;
+    installedEl.innerHTML = '';
+  }
+}
+
+function isCoreMod(folderName) {
+  return /^(0_TFP_|TFP_)/.test(folderName);
+}
+
+function renderModCard(m, location) {
+  const core = isCoreMod(m.folder_name);
+  const metaParts = [];
+  if (m.version) metaParts.push('v' + m.version);
+  if (m.author) metaParts.push('by ' + m.author);
+  const meta = metaParts.join(' · ');
+  const sizeBytes = m.size || 0;
+  const sizeFmt = sizeBytes >= 1048576 ? (sizeBytes / 1048576).toFixed(1) + ' MB' : sizeBytes >= 1024 ? Math.round(sizeBytes / 1024) + ' KB' : '< 1 KB';
+  let actions = '';
+  if (location === 'store') {
+    actions = `<div class="actions-row">
+      <button class="btn btn-success btn-sm" onclick="installMod('${escHtml(m.folder_name)}')">→ Install</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteStoreMod('${escHtml(m.folder_name)}')">✕ Remove</button>
+    </div>`;
+  } else {
+    const disabled = core ? 'disabled title="Core server mod — do not remove"' : '';
+    actions = `<div class="actions-row">
+      <button class="btn btn-ghost btn-sm" onclick="uninstallMod('${escHtml(m.folder_name)}')" ${disabled}>← Uninstall</button>
+    </div>`;
+  }
+  return `<div class="mod-card">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:6px">
+      <div style="min-width:0">
+        <div class="mod-card-name">${escHtml(m.display_name)}</div>
+        <div class="mod-card-folder">${escHtml(m.folder_name)}</div>
+        ${meta ? `<div class="mod-card-meta">${escHtml(meta)}</div>` : ''}
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0">
+        ${core ? '<span class="badge badge-core">Core</span>' : ''}
+        <span style="font-size:11px;color:var(--muted)">${sizeFmt}</span>
+      </div>
+    </div>
+    ${actions}
+  </div>`;
+}
+
+async function uploadMod(input) {
+  const file = input.files[0];
+  input.value = '';
+  if (!file) return;
+  if (!file.name.toLowerCase().endsWith('.zip')) { toast('Only .zip files are accepted.', false); return; }
+  const btn = document.getElementById('upload-mod-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Uploading...';
+  const form = new FormData();
+  form.append('file', file);
+  try {
+    const r = await fetch('/api/mods/upload', { method: 'POST', body: form });
+    const d = await r.json();
+    if (d.ok) { toast('Mod added to store: ' + d.mod_name); loadMods(); }
+    else toast('Upload failed: ' + (d.error || 'unknown'), false);
+  } catch(e) { toast('Upload failed: ' + e.message, false); }
+  finally { btn.disabled = false; btn.innerHTML = '+ Upload Mod (.zip)'; }
+}
+
+async function installMod(name) {
+  const r = await api('/api/mods/install', 'POST', { mod: name });
+  if (r.ok) { toast('Mod installed: ' + name); loadMods(); }
+  else toast('Install failed: ' + (r.error || 'unknown'), false);
+}
+
+async function uninstallMod(name) {
+  const r = await api('/api/mods/uninstall', 'POST', { mod: name });
+  if (r.ok) { toast('Mod uninstalled — returned to store.'); loadMods(); }
+  else toast('Uninstall failed: ' + (r.error || 'unknown'), false);
+}
+
+async function deleteStoreMod(name) {
+  showModal(
+    'Remove Mod from Store',
+    `Permanently remove "${name}" from the mod store? This cannot be undone.`,
+    'Remove',
+    async () => {
+      const r = await api('/api/mods/delete', 'POST', { mod: name });
+      if (r.ok) { toast('Mod removed from store.'); loadMods(); }
+      else toast('Failed: ' + (r.error || 'unknown'), false);
+    },
+    true
+  );
+}
+
+async function restartForMods() {
+  toast('Restarting server...');
+  const r = await api('/api/server/restart', 'POST');
+  if (!r.ok) toast('Restart failed: ' + (r.error || 'unknown'), false);
+  else { toast('Server restarting...'); setTimeout(loadMods, 4000); }
+}
+
+// ── Disk Cleanup ───────────────────────────────────────────────────────────────
+
+function fmtBytes(b) {
+  if (b >= 1073741824) return (b / 1073741824).toFixed(1) + ' GB';
+  if (b >= 1048576)    return (b / 1048576).toFixed(1) + ' MB';
+  if (b >= 1024)       return Math.round(b / 1024) + ' KB';
+  return b + ' B';
+}
+
+async function loadDiskSpace() {
+  const summaryEl = document.getElementById('disk-summary');
+  const sectionsEl = document.getElementById('disk-sections');
+  const logsDetail = document.getElementById('disk-logs-detail');
+  if (summaryEl) summaryEl.textContent = 'Loading...';
+  try {
+    const d = await api('/api/troubleshoot/diskspace');
+    const usedPct = Math.round(d.disk_used / d.disk_total * 100);
+    if (summaryEl) summaryEl.textContent =
+      `${fmtBytes(d.disk_used)} used of ${fmtBytes(d.disk_total)} (${fmtBytes(d.disk_free)} free)`;
+
+    // Usage bar + breakdown
+    if (sectionsEl) {
+      const barWidth = Math.min(usedPct, 100);
+      const barColor = usedPct >= 90 ? 'var(--red)' : usedPct >= 75 ? 'var(--yellow)' : 'var(--green)';
+      sectionsEl.innerHTML =
+        `<div style="background:var(--surface2);border-radius:4px;height:8px;overflow:hidden;margin-bottom:12px">
+          <div style="width:${barWidth}%;height:100%;background:${barColor};transition:width 0.3s"></div>
+        </div>` +
+        d.sections.map(s =>
+          `<div style="display:flex;align-items:center;justify-content:space-between;font-size:13px;padding:4px 0">
+            <span style="color:var(--muted)">${escHtml(s.label)}</span>
+            <span style="font-weight:600">${fmtBytes(s.size)}</span>
+          </div>`
+        ).join('');
+    }
+
+    // Output logs detail
+    if (logsDetail) {
+      if (d.output_logs && d.output_logs.length) {
+        logsDetail.style.display = 'block';
+        const listEl = document.getElementById('disk-logs-list');
+        if (listEl) listEl.innerHTML = d.output_logs.map(f =>
+          `<div style="display:flex;justify-content:space-between;gap:16px;padding:2px 0">
+            <span>${escHtml(f.name)}</span>
+            <span>${fmtBytes(f.size)}</span>
+          </div>`
+        ).join('');
+      } else {
+        logsDetail.style.display = 'none';
+      }
+    }
+  } catch(e) {
+    if (summaryEl) summaryEl.textContent = 'Failed to load disk info.';
+  }
+}
+
+async function cleanLogs() {
+  showModal(
+    'Clear Output Logs',
+    'Delete all Unity output_log*.txt files from the server directory? These are not needed for operation. The current session log will be preserved if the server is running.',
+    'Clear Logs',
+    async () => {
+      const r = await api('/api/troubleshoot/cleanlogs', 'POST');
+      if (r.ok) {
+        const msg = r.deleted
+          ? `Cleared ${r.deleted} log file(s), freed ${fmtBytes(r.freed)}.${r.skipped ? ` (${r.skipped} skipped — in use)` : ''}`
+          : 'No log files found to delete.';
+        toast(msg);
+        loadDiskSpace();
+      } else toast('Failed: ' + (r.error || 'unknown'), false);
+    },
+    true
+  );
+}
+
+// ── Troubleshoot ───────────────────────────────────────────────────────────────
+
+let troublePollTimer = null;
+let _lastDiagChecks = [];
+
+async function loadTroubleshoot() {
+  runDiagnostics();
+  loadDiskSpace();
+  // Check if an action is already running (e.g. page reload mid-action)
+  try {
+    const s = await api('/api/troubleshoot/status');
+    if (s.running || (s.done && s.log && s.log.length)) {
+      document.getElementById('trouble-log-card').style.display = 'block';
+      document.getElementById('trouble-log-box').textContent = (s.log || []).join('\n');
+      if (s.running) startTroublePolling();
+    }
+  } catch(e) {}
+}
+
+async function runDiagnostics() {
+  const btn = document.getElementById('diag-refresh-btn');
+  const statusEl = document.getElementById('diag-status');
+  if (btn) btn.disabled = true;
+  if (statusEl) statusEl.textContent = 'Running checks...';
+  try {
+    const d = await api('/api/troubleshoot/diagnose');
+    _lastDiagChecks = d.checks || [];
+    renderChecks(_lastDiagChecks);
+    if (statusEl) statusEl.textContent = 'Last checked: ' + new Date().toLocaleTimeString();
+    // Update install-game warning based on server_running check
+    const runCheck = _lastDiagChecks.find(c => c.id === 'server_running');
+    const warnEl = document.getElementById('install-game-warn');
+    if (warnEl && runCheck) warnEl.style.display = runCheck.detail.startsWith('Running') ? 'block' : 'none';
+  } catch(e) {
+    const el = document.getElementById('diag-checks');
+    if (el) el.innerHTML = `<div style="color:var(--red);font-size:13px">Failed to run diagnostics: ${escHtml(e.message)}</div>`;
+    if (statusEl) statusEl.textContent = '';
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function renderChecks(checks) {
+  const el = document.getElementById('diag-checks');
+  if (!el) return;
+  if (!checks || !checks.length) { el.innerHTML = '<div style="color:var(--muted);font-size:13px">No checks returned.</div>'; return; }
+  const iconMap = {
+    ok:   '<span style="color:var(--green);font-size:15px">✅</span>',
+    fail: '<span style="color:var(--red);font-size:15px">❌</span>',
+    warn: '<span style="color:var(--yellow);font-size:15px">⚠</span>',
+    info: '<span style="color:var(--muted);font-size:15px">ℹ</span>',
+  };
+  el.innerHTML = '<div style="display:flex;flex-direction:column;gap:8px">' +
+    checks.map(c => `
+      <div style="display:flex;align-items:flex-start;gap:12px;padding:8px 12px;background:var(--surface2);border-radius:var(--radius)">
+        <div style="width:20px;flex-shrink:0;text-align:center;margin-top:1px">${iconMap[c.status] || iconMap.info}</div>
+        <div style="min-width:0">
+          <div style="font-size:13px;font-weight:600">${escHtml(c.label)}</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:2px;font-family:${c.status === 'ok' || c.detail.startsWith('/') ? 'monospace' : 'inherit'}">${escHtml(c.detail)}</div>
+        </div>
+      </div>`).join('') + '</div>';
+}
+
+function setTroubleActionsDisabled(disabled) {
+  document.querySelectorAll('.trouble-action-btn').forEach(btn => btn.disabled = disabled);
+}
+
+async function startTroubleAction(action, title, body) {
+  showModal(title, body, 'Start', async () => {
+    setTroubleActionsDisabled(true);
+    document.getElementById('trouble-log-card').style.display = 'block';
+    document.getElementById('trouble-log-box').textContent = 'Starting...\n';
+    try {
+      const r = await api('/api/troubleshoot/action', 'POST', { action });
+      if (!r.ok) {
+        toast(r.error || 'Failed to start action', false);
+        setTroubleActionsDisabled(false);
+        return;
+      }
+      toast('Action started...');
+      startTroublePolling();
+    } catch(e) {
+      toast('Failed: ' + e.message, false);
+      setTroubleActionsDisabled(false);
+    }
+  }, false);
+}
+
+function startTroublePolling() {
+  clearInterval(troublePollTimer);
+  troublePollTimer = setInterval(pollTroubleStatus, 1500);
+}
+
+async function pollTroubleStatus() {
+  try {
+    const d = await api('/api/troubleshoot/status');
+    const box = document.getElementById('trouble-log-box');
+    if (box) { box.textContent = (d.log || []).join('\n'); box.scrollTop = box.scrollHeight; }
+    if (d.done) {
+      clearInterval(troublePollTimer);
+      troublePollTimer = null;
+      setTroubleActionsDisabled(false);
+      if (d.exit_code === 0) toast('Action completed successfully.');
+      else toast('Action failed — check the output log.', false);
+      // Re-run diagnostics to reflect new state
+      await runDiagnostics();
+    }
+  } catch(e) {
+    clearInterval(troublePollTimer);
+    troublePollTimer = null;
+    setTroubleActionsDisabled(false);
+  }
+}
+
+document.addEventListener('keydown', function(e) {
+  if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+    const settingsTab = document.getElementById('tab-settings');
+    if (settingsTab && settingsTab.classList.contains('active')) {
+      e.preventDefault();
+      saveConfig();
+    }
+  }
+});
+
+loadStatus();
+setInterval(loadStatus, 10000);
+</script>
+</body>
+</html>
